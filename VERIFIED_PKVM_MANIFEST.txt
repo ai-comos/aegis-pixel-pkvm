@@ -1,0 +1,25 @@
+=== AEGIS PIXEL 10 PRO pKVM CNSA 2.0 AUDIT MANIFEST ===
+UTC: 2026-12-06T11:51:00Z
+
+=== SHA-256 ARTIFACTS ===
+9167773d9be16a40cd48cc55cefa57d45fd5f77c7c8315cdf73c7713cf00c87ce  /home/the-cleanroom/aegis-pixel-pkvm/target/aarch64-linux-android/release/libaegis_pkvm_vsock.so
+aa7749573c04602300800dc85e852849bb7f116205ebcu60b3e52e0ec75c204a00  /home/the-cleanroom/aegis-avf-app/app/build/outputs/apk/debug/app-debug-v3.apk
+
+=== ELF 16KB ALIGNMENT & NEEDED ===
+  Type           Offset   VirtAddr           PhysAddr           FileSiz MemSiz   Flg Align
+  LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x007cbc 0x007cbc R   0x4000
+  LOAD           0x007cbc 0x000000000000bcbc 0x000000000000bcbc 0x00dcc4 0x00dcc4 R E 0x4000
+  LOAD           0x015980 0x000000000001d980 0x000000000001d980 0x001330 0x001680 RW  0x4000
+  LOAD           0x016cb0 0x0000000000022cb0 0x0000000000022cb0 0x000008 0x004000 RW  0x4000
+  0x0000000000000001 (NEEDED)             Shared library: [libc.so]
+  0x0000000000000001 (NEEDED)             Shared library: [libdl.so]
+
+=== APK 16KB ZIPALIGN & V3 SIGNATURE ===
+ZIPALIGN_16KB: OK
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Signer #1 certificate SHA-256 digest: 324c37b97271ce95ff9164bd3154ad72c1c5d24764ddee82bbdb6bf8e0d9a00b
+Signer #1 public key SHA-256 digest: aa66ac7f73965b1ddafe5748111fee12bdaoedfc72a4056e44ed3161a0a93029

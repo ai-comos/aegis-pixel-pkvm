@@ -105,6 +105,39 @@ mod microdroid_payload {
         }
     }
 
+    #[repr(C)]
+    struct AegisVmAttestationResult {
+        _opaque: [u8; 0],
+    }
+
+    type RequestAttestationFn = unsafe extern "C" fn(
+        challenge: *const u8,
+        challenge_len: usize,
+        out_result: *mut *mut AegisVmAttestationResult,
+    ) -> i32;
+
+    type FreeAttestationResultFn = unsafe extern "C" fn(result: *mut AegisVmAttestationResult);
+
+    fn request_vm_attestation_present(challenge: &[u8]) -> bool {
+        let sym = lookup_symbol(b"AVmPayload_requestAttestation\0");
+        if sym.is_null() {
+            return false;
+        }
+        let mut res: *mut AegisVmAttestationResult = core::ptr::null_mut();
+        let rc = unsafe {
+            let req_fn: RequestAttestationFn = transmute(sym);
+            req_fn(challenge.as_ptr(), challenge.len(), &mut res)
+        };
+        let free_sym = lookup_symbol(b"AVmPayload_freeAttestationResult\0");
+        if !free_sym.is_null() && !res.is_null() {
+            unsafe {
+                let free_fn: FreeAttestationResultFn = transmute(free_sym);
+                free_fn(res);
+            }
+        }
+        rc == 0
+    }
+
     fn derive_sealed_seed(label: &[u8], out: &mut [u8; 32]) -> bool {
         let sym = lookup_symbol(b"AVmPayload_getVmInstanceSecret\0");
         if sym.is_null() {

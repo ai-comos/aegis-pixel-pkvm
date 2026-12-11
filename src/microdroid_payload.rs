@@ -51,7 +51,7 @@ mod microdroid_payload {
     fn write_all(fd: i32, mut data: &[u8]) -> bool {
         while !data.is_empty() {
             let n = unsafe { write(fd, data.as_ptr() as *const c_void, data.len()) };
-            if n <= 0 {
+            if n <= 0 || (n as usize) > data.len() {
                 return false;
             }
             data = &data[n as usize..];
@@ -62,7 +62,7 @@ mod microdroid_payload {
     fn read_exact(fd: i32, mut buf: &mut [u8]) -> bool {
         while !buf.is_empty() {
             let n = unsafe { read(fd, buf.as_mut_ptr() as *mut c_void, buf.len()) };
-            if n <= 0 {
+            if n <= 0 || (n as usize) > buf.len() {
                 return false;
             }
             buf = &mut buf[n as usize..];
@@ -74,8 +74,15 @@ mod microdroid_payload {
         let _ = write_all(1, msg);
     }
 
-    fn fill_random(buf: &mut [u8]) -> bool {
-        unsafe { getrandom(buf.as_mut_ptr() as *mut c_void, buf.len(), 0) == buf.len() as isize }
+    fn fill_random(mut buf: &mut [u8]) -> bool {
+        while !buf.is_empty() {
+            let n = unsafe { getrandom(buf.as_mut_ptr() as *mut c_void, buf.len(), 0) };
+            if n <= 0 || (n as usize) > buf.len() {
+                return false;
+            }
+            buf = &mut buf[n as usize..];
+        }
+        true
     }
 
     fn lookup_symbol(sym_name: &[u8]) -> *mut c_void {
@@ -112,15 +119,18 @@ mod microdroid_payload {
                 out.len(),
             );
         }
-        true
+        out.iter().any(|&b| b != 0)
     }
 
     fn send_framed(fd: i32, body: &[u8]) -> bool {
+        let Ok(body_len) = u32::try_from(body.len()) else {
+            return false;
+        };
         let mut nonce = [0u8; 12];
         if !fill_random(&mut nonce) {
             return false;
         }
-        let hdr = AegisPqVsockHeader::new(body.len() as u32, nonce).to_bytes();
+        let hdr = AegisPqVsockHeader::new(body_len, nonce).to_bytes();
         write_all(fd, &hdr) && write_all(fd, body)
     }
 
@@ -254,7 +264,7 @@ mod microdroid_payload {
                     } else {
                         let mut op_rng = EnclaveRng::from_seed(s);
                         secure_zeroize(&mut s);
-                        match dsa_sk.try_sign_with_rng(&mut op_rng, payload, b"") {
+                        match dsa_sk.try_sign_with_rng(&mut op_rng, payload, b"AEGIS_OP_SIGN_V1") {
                             Ok(mut sig) => {
                                 let _ = send_framed(cfd, &sig);
                                 secure_zeroize(&mut sig);
@@ -272,7 +282,7 @@ mod microdroid_payload {
                         let mut sig = [0u8; SIG_LEN];
                         sig.copy_from_slice(&payload[..SIG_LEN]);
                         let msg = &payload[SIG_LEN..];
-                        if dsa_pk.verify(msg, &sig, b"") {
+                        if dsa_pk.verify(msg, &sig, b"AEGIS_ATTEST_V1") {
                             let _ = send_framed(cfd, b"VERIFY_OK");
                         } else {
                             let _ = send_framed(cfd, b"VERIFY_FAIL");
@@ -348,7 +358,7 @@ mod microdroid_payload {
                         } else {
                             let mut op_rng = EnclaveRng::from_seed(s);
                             secure_zeroize(&mut s);
-                            match dsa_sk.try_sign_with_rng(&mut op_rng, &quote_msg, b"") {
+                            match dsa_sk.try_sign_with_rng(&mut op_rng, &quote_msg, b"AEGIS_ATTEST_V1") {
                                 Ok(mut sig) => {
                                     let note = b"SEALED_QUOTE_V1";
                                     let mut body = [0u8; 64 + SIG_LEN];
@@ -372,6 +382,10 @@ mod microdroid_payload {
                 _ => {
                     let _ = send_framed(cfd, b"ERR_UNKNOWN_OP");
                 }
+            }
+            unsafe {
+                let used = core::slice::from_raw_parts_mut(core::ptr::addr_of_mut!(REQ_BUF).cast::<u8>(), req_len);
+                secure_zeroize(used);
             }
 
             unsafe { close(cfd) };

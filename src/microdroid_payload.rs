@@ -393,7 +393,12 @@ mod microdroid_payload {
                             secure_zeroize(&mut s);
                             match dsa_sk.try_sign_with_rng(&mut op_rng, &quote_msg, b"AEGIS_ATTEST_V1") {
                                 Ok(mut sig) => {
-                                    let note = b"SEALED_QUOTE_V1";
+                                    let avf_attested = request_vm_attestation_present(payload);
+                                    let note: &[u8] = if avf_attested {
+                                        b"SEALED_QUOTE_AVF_V1"
+                                    } else {
+                                        b"SEALED_QUOTE_V1_NO_AVF"
+                                    };
                                     let mut body = [0u8; 64 + SIG_LEN];
                                     body[..note.len()].copy_from_slice(note);
                                     body[note.len()..note.len() + SIG_LEN].copy_from_slice(&sig);
